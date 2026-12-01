@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بيان | لغة برمجة عربية</title>
+<style>
+  :root { --bg:#0b1426; --card:#13213d; --line:#25365c; --acc:#38bdf8; --ok:#4ade80; --err:#f87171; --txt:#e8eefc; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font-family: "Noto Naskh Arabic","Segoe UI",Tahoma,sans-serif; font-size:18px; }
+  header { padding:16px; text-align:center; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:28px; color:var(--acc); }
+  header p { margin:4px 0 0; opacity:.8; font-size:15px; }
+  main { max-width:760px; margin:0 auto; padding:12px; }
+  label { display:block; margin:10px 0 6px; font-weight:bold; }
+  select, button { font-family:inherit; font-size:17px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--txt); padding:10px 14px; }
+  select { width:100%; }
+  textarea { width:100%; min-height:240px; direction:rtl; text-align:right; background:#0a1020; color:#e6edf7; border:1px solid var(--line); border-radius:12px; padding:12px; font-size:19px; line-height:1.7; font-family:"Noto Naskh Arabic","DejaVu Sans Mono",monospace; resize:vertical; tab-size:2; }
+  .keys { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .keys button { padding:6px 10px; font-size:16px; }
+  .run { width:100%; background:var(--acc); color:#04121f; font-weight:bold; font-size:20px; border:none; padding:14px; margin-top:6px; }
+  #out { background:#050a14; border:1px solid var(--line); border-radius:12px; padding:12px; min-height:90px; font-size:19px; line-height:1.7; white-space:pre-wrap; }
+  #out div { unicode-bidi:plaintext; text-align:start; }
+  #out .err { color:var(--err); }
+  #out .ok { color:var(--ok); opacity:.8; font-size:15px; }
+  .hint { font-size:14px; opacity:.7; margin-top:14px; line-height:1.8; }
+  .hint a { color:var(--acc); }
+</style>
+</head>
+<body>
+<header>
+  <h1>بيان</h1>
+  <p>لغة برمجة عربية من الصفر: اكتب اطبع("hello") وشغّلها</p>
+</header>
+<main>
+  <label for="ex">أمثلة جاهزة</label>
+  <select id="ex"></select>
+
+  <label for="code">الكود</label>
+  <div class="keys" id="keys"></div>
+  <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+  <button class="run" id="run">▶ شغّل</button>
+
+  <label>النتيجة</label>
+  <div id="out"></div>
+
+  <div class="hint">
+    الأرقام ٠١٢٣ والأرقام العادية 0123 الاتنين شغالين. إذا / اذا و إلى / الى الاتنين مقبولين.<br>
+    الكود المصدري للغة (٣ ملفات بتعليقات بالعربي): <a href="https://github.com/tiktokyoutube-studio/bayan-lang" target="_blank" rel="noopener">GitHub</a>
+  </div>
+</main>
+
+<script src="lexer.js"></script>
+<script src="parser.js"></script>
+<script src="interpreter.js"></script>
+<script>
+const EXAMPLES = {
+  "أول برنامج": 'اطبع("hello")\nاطبع("اهلا يا عالم")',
+  "متغيرات وحساب": 'الاسم = "محمد"\nالعمر = ٢٢\nاطبع("اسمي " + الاسم + " وعمري " + العمر)\nاطبع(العمر * ٢ + ١٠)\nاطبع(بالعربي(١٢٣))',
+  "شروط": 'درجة = ٧٥\nاذا درجة >= ٩٠ {\n  اطبع("ممتاز")\n} والا اذا درجة >= ٦٠ {\n  اطبع("ناجح")\n} والا {\n  اطبع("راسب")\n}',
+  "حلقة كرر": 'كرر س من ١ الى ٥ {\n  اطبع("الرقم " + س + " مربعه " + س * س)\n}',
+  "جدول الضرب": 'ن = ٧\nكرر س من ١ الى ١٠ {\n  اطبع(ن + " × " + س + " = " + ن * س)\n}',
+  "دوال": 'دالة مضروب(ن) {\n  اذا ن <= ١ {\n    ارجع ١\n  }\n  ارجع ن * مضروب(ن - ١)\n}\nاطبع("مضروب ٥ =", مضروب(٥))\nاطبع("مضروب ١٠ =", مضروب(١٠))',
+  "قوائم": 'فواكه = ["تفاح", "موز", "mango"]\nاضف(فواكه, "برتقال")\nلكل ف في فواكه {\n  اطبع("- " + ف)\n}\nاطبع("عددهم:", الطول(فواكه))',
+  "الأعداد الأولية": 'دالة اولي(ن) {\n  اذا ن < ٢ { ارجع خطأ }\n  كرر د من ٢ الى ن - ١ {\n    اذا ن % د == ٠ { ارجع خطأ }\n  }\n  ارجع صح\n}\nكرر ع من ١ الى ٢٠ {\n  اذا اولي(ع) { اطبع(ع, "عدد أولي") }\n}',
+  "تخمين الرقم (محاكاة)": 'السر = عشوائي(١, ١٠)\nمحاولات = [٣, ٧, السر]\nلكل م في محاولات {\n  اذا م == السر {\n    اطبع("صح! الرقم هو", السر)\n    اكسر\n  } والا {\n    اطبع("غلط:", م)\n  }\n}',
+};
+const code = document.getElementById("code"), out = document.getElementById("out"), ex = document.getElementById("ex");
+for (const name of Object.keys(EXAMPLES)) { const o = document.createElement("option"); o.textContent = name; ex.appendChild(o); }
+ex.onchange = () => { code.value = EXAMPLES[ex.value]; execute(); };
+code.value = EXAMPLES["أول برنامج"];
+
+// أزرار سريعة لإدخال الكلمات والرموز (مفيدة على الموبايل)
+const KEYS = ['اطبع("")','اذا  {\n}','والا {\n}','طالما  {\n}','كرر س من ١ الى ٥ {\n}','لكل ع في  {\n}','دالة اسم() {\n}','ارجع ','{','}','(',')','[',']','"','،'];
+const keysDiv = document.getElementById("keys");
+for (const k of KEYS) {
+  const b = document.createElement("button"); b.type = "button";
+  b.textContent = k.split("\n")[0].trim() || k; b.onclick = () => insert(k);
+  keysDiv.appendChild(b);
+}
+function insert(text) {
+  const s = code.selectionStart, e = code.selectionEnd;
+  code.value = code.value.slice(0, s) + text + code.value.slice(e);
+  const q = text.indexOf('""'); const c = q >= 0 ? q + 1 : text.indexOf(" {") >= 0 ? text.indexOf(" {") : text.length;
+  code.focus(); code.selectionStart = code.selectionEnd = s + (text.includes("(") || text.includes("{") || q >= 0 ? c : text.length);
+}
+
+function line(text, cls) {
+  const d = document.createElement("div"); d.textContent = text; if (cls) d.className = cls; out.appendChild(d);
+}
+function execute() {
+  out.textContent = "";
+  const r = Bayan.run(code.value, (s) => line(s));
+  if (!r.ok) line("⚠ خطأ" + (r.line ? " في السطر " + r.line : "") + ": " + r.error, "err");
+  else if (!out.firstChild) line("(البرنامج اشتغل ومطبعش حاجة)", "ok");
+}
+document.getElementById("run").onclick = execute;
+code.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") execute(); });
+execute();
+</script>
+</body>
+</html>
