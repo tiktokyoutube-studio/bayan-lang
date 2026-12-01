@@ -1,0 +1,54 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Bayan",
+  "scopeName": "source.bayan",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#number" },
+    { "include": "#declaration" },
+    { "include": "#keyword" },
+    { "include": "#constant" },
+    { "include": "#this" },
+    { "include": "#builtin" },
+    { "include": "#property" },
+    { "include": "#operator" }
+  ],
+  "repository": {
+    "comment": { "name": "comment.line.number-sign.bayan", "match": "#.*$" },
+    "string": {
+      "patterns": [
+        { "name": "string.quoted.double.bayan", "begin": "\"", "end": "\"|$", "patterns": [{ "name": "constant.character.escape.bayan", "match": "\\\\." }] },
+        { "name": "string.quoted.single.bayan", "begin": "'", "end": "'|$", "patterns": [{ "name": "constant.character.escape.bayan", "match": "\\\\." }] },
+        { "name": "string.quoted.other.bayan", "begin": "«", "end": "»|$" },
+        { "name": "string.quoted.other.bayan", "begin": "“", "end": "”|$" }
+      ]
+    },
+    "number": { "name": "constant.numeric.bayan", "match": "[0-9٠-٩۰-۹]+(?:[.٫][0-9٠-٩۰-۹]+)?" },
+    "declaration": {
+      "match": "(?<![\\p{L}\\p{N}_])(دال[ةّ]|صنف|يرث)(?![\\p{L}\\p{N}_])",
+      "name": "storage.type.bayan"
+    },
+    "keyword": {
+      "match": "(?<![\\p{L}\\p{N}_])([اأإآ]ذا|إذا|و[اإ]لا|طالما|كرر|من|[اإ]لى|خطوة|لكل|في|ارجع|[اأإآ]كسر|[اأإآ]ستمر|[اأإآ]خيرا|حاول|التقط|ارم|و|[اأ]و|ليس)(?![\\p{L}\\p{N}_])",
+      "name": "keyword.control.bayan"
+    },
+    "constant": {
+      "match": "(?<![\\p{L}\\p{N}_])(صح|خط[أا]|فارغ)(?![\\p{L}\\p{N}_])",
+      "name": "constant.language.bayan"
+    },
+    "this": {
+      "match": "(?<![\\p{L}\\p{N}_])(هذا|الاصل|الأصل)(?![\\p{L}\\p{N}_])",
+      "name": "variable.language.this.bayan"
+    },
+    "builtin": {
+      "match": "(?<![\\p{L}\\p{N}_.])(اطبع|ادخل|الطول|اضف|احذف|يحتوي|المفاتيح|القيم|عناصر|شريحة|قسم|انضم|استبدل|قص|كبيرة|صغيرة|ابحث|مرتب|عكس|مدى|حول|صفي|مجموع|نص|رقم|جذر|مقرب|ارض|سقف|مطلق|اكبر|اصغر|عشوائي|نوع|بالعربي)(?![\\p{L}\\p{N}_])",
+      "name": "support.function.builtin.bayan"
+    },
+    "property": {
+      "match": "(?<=\\.)[\\p{L}_][\\p{L}\\p{N}_]*",
+      "name": "variable.other.property.bayan"
+    },
+    "operator": { "name": "keyword.operator.bayan", "match": "\\*\\*|==|!=|<=|>=|[-+*/%=<>×÷٪]" }
+  }
+}
