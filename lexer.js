@@ -13,6 +13,8 @@
   const KEYWORDS = new Set([
     "اذا", "والا", "طالما", "كرر", "من", "الى", "خطوة", "لكل", "في",
     "دالة", "ارجع", "صح", "خطا", "فارغ", "و", "او", "ليس", "اكسر", "استمر",
+    // كلمات الإصدار ٢: معالجة الأخطاء والأصناف (الكلاسات)
+    "حاول", "التقط", "اخيرا", "ارم", "صنف", "يرث", "هذا",
   ]);
 
   // التطبيع: بنوحّد شكل الكلمة عشان إذا / اذا / إذا كلهم يبقوا نفس الكلمة
@@ -100,8 +102,10 @@
       if (isIdentStart(ch)) {
         let word = "";
         while (isIdentPart(source[i])) word += source[i++];
+        const raw = word.replace(/[\u064B-\u065F\u0670\u0640]/g, "");  // الكلمة زي ما اتكتبت (من غير تشكيل)
         word = normalize(word);
         add(KEYWORDS.has(word) ? "KW" : "IDENT", word);
+        tokens[tokens.length - 1].raw = raw;   // بنستخدمها لمفاتيح القواميس وأسماء الخصائص
         continue;
       }
 
@@ -114,7 +118,7 @@
       // ٨) رموز من حرف واحد. بنقبل الرموز العربية كمان: ، ؛ × ÷ ٪
       const aliases = { "،": ",", "؛": ";", "×": "*", "÷": "/", "٪": "%" };
       const sym = aliases[ch] || ch;
-      if ("+-*/%=<>(){}[],;:".includes(sym)) {
+      if ("+-*/%=<>(){}[],;:.".includes(sym)) {
         if (sym === ";") add("NEWLINE", ";");   // الفاصلة المنقوطة = سطر جديد
         else add("OP", sym);
         i++; continue;
@@ -126,6 +130,7 @@
     return tokens;
   }
 
+  Bayan.KEYWORDS = KEYWORDS;
   Bayan.tokenize = tokenize;
   Bayan.BayanError = BayanError;
   Bayan.normalize = normalize;
