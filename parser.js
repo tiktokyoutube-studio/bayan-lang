@@ -61,7 +61,10 @@
       else if (isKw("طالما")) node = parseWhile();
       else if (isKw("كرر")) node = parseRepeat();
       else if (isKw("لكل")) node = parseForEach();
-      else if (isKw("دالة")) node = parseFunction();
+      else if (isKw("دالة") && tokens[pos + 1].type === "IDENT") node = parseFunction(false);
+      else if (isKw("صنف")) node = parseClass();
+      else if (isKw("حاول")) node = parseTry();
+      else if (isKw("ارم")) { next(); node = { type: "Throw", value: parseExpression() }; }
       else if (isKw("ارجع")) {
         next();
         let value = null;
@@ -73,7 +76,7 @@
       node.line = line;
       // بعد كل جملة لازم سطر جديد أو } أو نهاية
       if (peek().type !== "NEWLINE" && peek().type !== "EOF" && !isOp("}")) {
-        const compound = ["If", "While", "Repeat", "ForEach", "Function"].includes(node.type);
+        const compound = ["If", "While", "Repeat", "ForEach", "Function", "Class", "Try"].includes(node.type);
         if (!compound) fail("متوقع نهاية الجملة لكن لقيت " + describe(peek()));
       }
       return node;
@@ -84,7 +87,7 @@
       const expr = parseExpression();
       const t = peek();
       if (t.type === "OP" && ["=", "+=", "-=", "*=", "/="].includes(t.value)) {
-        if (expr.type !== "Name" && expr.type !== "Index") fail("ماينفعش تحط قيمة هنا، لازم اسم متغير");
+        if (expr.type !== "Name" && expr.type !== "Index" && expr.type !== "Member") fail("ماينفعش تحط قيمة هنا، لازم اسم متغير");
         next();
         const value = parseExpression();
         return { type: "Assign", target: expr, op: t.value, value };
@@ -143,10 +146,14 @@
     }
 
     // دالة جمع(أ، ب) { ارجع أ + ب }
-    function parseFunction() {
+    // isExpr = صح يعني دالة بدون اسم جوه تعبير:  دالة(س) { ارجع س * ٢ }
+    function parseFunction(isExpr) {
       next();
-      const nameTok = next();
-      if (nameTok.type !== "IDENT") fail("بعد 'دالة' لازم اسم للدالة");
+      let nameTok = { value: null };
+      if (!(isExpr && isOp("("))) {
+        nameTok = next();
+        if (nameTok.type !== "IDENT") fail("بعد 'دالة' لازم اسم للدالة");
+      }
       expectOp("(", "بعد اسم الدالة ");
       const params = [];
       skipNewlines();
@@ -158,7 +165,49 @@
         if (isOp(",")) { next(); skipNewlines(); } else break;
       }
       expectOp(")", "بعد الباراميترات ");
-      return { type: "Function", name: nameTok.value, params, body: parseBlock() };
+      return { type: isExpr ? "FuncExpr" : "Function", name: nameTok.value, params, body: parseBlock() };
+    }
+
+    // صنف حيوان يرث كائن { دالة انشئ(اسم) { هذا.اسم = اسم }  دالة تكلم() { ... } }
+    function parseClass() {
+      next();
+      const nameTok = next();
+      if (nameTok.type !== "IDENT") fail("بعد 'صنف' لازم اسم للصنف");
+      let parent = null;
+      if (isKw("يرث")) {
+        next();
+        const p = next();
+        if (p.type !== "IDENT") fail("بعد 'يرث' لازم اسم صنف");
+        parent = p.value;
+      }
+      skipNewlines();
+      expectOp("{", "عشان تبدأ الصنف ");
+      const methods = [];
+      skipNewlines();
+      while (!isOp("}")) {
+        if (!isKw("دالة")) fail("جوه الصنف مسموح تعرّف دوال بس (دالة اسم() { })");
+        methods.push(parseFunction(false));
+        skipNewlines();
+      }
+      expectOp("}");
+      return { type: "Class", name: nameTok.value, parent, methods };
+    }
+
+    // حاول { ... } التقط خ { ... } اخيرا { ... }
+    function parseTry() {
+      next();
+      const body = parseBlock();
+      let catchName = null, catchBlock = null, finallyBlock = null;
+      let save = pos; skipNewlines();
+      if (isKw("التقط")) {
+        next();
+        if (peek().type === "IDENT" || isKw("خطا")) catchName = next().value;   // التقط خطأ { }  (خطأ هنا اسم المتغير مش القيمة)
+        catchBlock = parseBlock();
+      } else pos = save;
+      save = pos; skipNewlines();
+      if (isKw("اخيرا")) { next(); finallyBlock = parseBlock(); } else pos = save;
+      if (!catchBlock && !finallyBlock) fail("بعد 'حاول' لازم 'التقط' او 'اخيرا'");
+      return { type: "Try", body, catchName, catchBlock, finallyBlock };
     }
 
     // ---------- التعبيرات (حسابات وقيم) ----------
@@ -222,6 +271,11 @@
           const t = next();
           const args = parseList(")");
           node = { type: "Call", callee: node, args, line: t.line };
+        } else if (isOp(".")) {
+          const t = next();
+          const n = next();
+          if (n.type !== "IDENT" && n.type !== "KW") fail("بعد النقطة لازم اسم خاصية");
+          node = { type: "Member", object: node, name: n.value, raw: n.raw, line: t.line };
         } else if (isOp("[")) {
           const t = next();
           skipNewlines();
@@ -247,6 +301,24 @@
       return items;
     }
 
+    // قاموس: {"الاسم": "علي", "العمر": ٢٠}  أو بدون علامات تنصيص: {الاسم: "علي"}
+    function parseDict() {
+      const pairs = [];
+      skipNewlines();
+      while (!isOp("}")) {
+        let key;
+        if (peek().type === "IDENT" && tokens[pos + 1].type === "OP" && tokens[pos + 1].value === ":") key = { type: "Str", value: next().raw };
+        else key = parseExpression();
+        expectOp(":", "بين المفتاح والقيمة ");
+        skipNewlines();
+        pairs.push([key, parseExpression()]);
+        skipNewlines();
+        if (isOp(",")) { next(); skipNewlines(); } else break;
+      }
+      expectOp("}", "في آخر القاموس ");
+      return { type: "Dict", pairs };
+    }
+
     // أصغر وحدات: رقم، نص، اسم، صح/خطأ، قائمة، قوس
     function parsePrimary() {
       const t = next();
@@ -254,7 +326,11 @@
       if (t.type === "STR") return { type: "Str", value: t.value };
       if (t.type === "IDENT") return { type: "Name", name: t.value, line: t.line };
       if (t.type === "KW") {
+        if (t.value === "هذا") return { type: "Name", name: "هذا", line: t.line };
+        if (t.value === "دالة") { pos--; return parseFunction(true); }
         if (t.value === "صح") return { type: "Bool", value: true };
+        // خطأ.رسالة  ->  اسم المتغير اللي اتعرّف في التقط، مش القيمة "خطأ"
+        if (t.value === "خطا" && isOp(".")) return { type: "Name", name: "خطا", line: t.line };
         if (t.value === "خطا") return { type: "Bool", value: false };
         if (t.value === "فارغ") return { type: "Null" };
       }
@@ -266,6 +342,7 @@
         return e;
       }
       if (t.type === "OP" && t.value === "[") return { type: "List", items: parseList("]") };
+      if (t.type === "OP" && t.value === "{") return parseDict();
       pos--; // رجّع الرمز عشان رسالة الغلط تتكلم عنه
       fail("مش فاهم الجزء ده: " + describe(t));
     }
