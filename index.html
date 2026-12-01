@@ -11,19 +11,45 @@
   header { padding:16px; text-align:center; border-bottom:1px solid var(--line); }
   header h1 { margin:0; font-size:28px; color:var(--acc); }
   header p { margin:4px 0 0; opacity:.8; font-size:15px; }
-  main { max-width:760px; margin:0 auto; padding:12px; }
+  main { max-width:820px; margin:0 auto; padding:12px; }
   label { display:block; margin:10px 0 6px; font-weight:bold; }
-  select, button { font-family:inherit; font-size:17px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--txt); padding:10px 14px; }
+  select, button, input[type=text] { font-family:inherit; font-size:17px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--txt); padding:10px 14px; }
   select { width:100%; }
-  textarea { width:100%; min-height:240px; direction:rtl; text-align:right; background:#0a1020; color:#e6edf7; border:1px solid var(--line); border-radius:12px; padding:12px; font-size:19px; line-height:1.7; font-family:"Noto Naskh Arabic","DejaVu Sans Mono",monospace; resize:vertical; tab-size:2; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+  .bar input[type=text] { flex:1; min-width:120px; direction:ltr; text-align:left; padding:8px 10px; }
   .keys { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
   .keys button { padding:6px 10px; font-size:16px; }
+
+  /* المحرر: textarea شفاف فوق طبقة ملونة */
+  .editor { position:relative; height:320px; background:#0a1020; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .editor pre, .editor textarea {
+    position:absolute; inset:0; margin:0; padding:12px; border:0; width:100%; height:100%;
+    font-family:"Noto Naskh Arabic","DejaVu Sans Mono",monospace; font-size:19px; line-height:1.7; letter-spacing:0;
+    white-space:pre-wrap; overflow-wrap:break-word; word-break:normal; tab-size:2;
+    direction:rtl; text-align:right; overflow:auto;
+  }
+  .editor pre { pointer-events:none; color:#e6edf7; overflow:hidden; }
+  .editor textarea { background:transparent; color:transparent; caret-color:#fff; resize:none; outline:none; -webkit-text-fill-color:transparent; }
+  .editor textarea::selection { background:rgba(56,189,248,.35); }
+  .t-kw { color:#c084fc; font-weight:bold; }
+  .t-decl { color:#f472b6; font-weight:bold; }
+  .t-const { color:#fb923c; }
+  .t-self { color:#f472b6; font-style:italic; }
+  .t-builtin { color:#38bdf8; }
+  .t-prop { color:#7dd3fc; }
+  .t-string { color:#86efac; }
+  .t-number { color:#fbbf24; }
+  .t-comment { color:#7b8aa8; font-style:italic; }
+
   .run { width:100%; background:var(--acc); color:#04121f; font-weight:bold; font-size:20px; border:none; padding:14px; margin-top:6px; }
-  #out { background:#050a14; border:1px solid var(--line); border-radius:12px; padding:12px; min-height:90px; font-size:19px; line-height:1.7; white-space:pre-wrap; }
+  #out { background:#050a14; border:1px solid var(--line); border-radius:12px; padding:12px; min-height:90px; font-size:19px; line-height:1.7; white-space:pre-wrap; max-height:420px; overflow:auto; }
   #out div { unicode-bidi:plaintext; text-align:start; }
   #out .err { color:var(--err); }
   #out .ok { color:var(--ok); opacity:.8; font-size:15px; }
-  .hint { font-size:14px; opacity:.7; margin-top:14px; line-height:1.8; }
+  #out .in { color:#fbbf24; }
+  details { margin-top:10px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+  details textarea { width:100%; min-height:80px; margin-top:8px; background:#0a1020; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:8px; font-size:17px; direction:rtl; font-family:inherit; }
+  .hint { font-size:14px; opacity:.75; margin-top:14px; line-height:1.9; }
   .hint a { color:var(--acc); }
 </style>
 </head>
@@ -33,70 +59,127 @@
   <p>لغة برمجة عربية من الصفر: اكتب اطبع("hello") وشغّلها</p>
 </header>
 <main>
-  <label for="ex">أمثلة جاهزة</label>
+  <label for="ex">برامج وأمثلة جاهزة</label>
   <select id="ex"></select>
 
-  <label for="code">الكود</label>
+  <div class="bar">
+    <button type="button" id="open">📂 فتح ملف .by</button>
+    <button type="button" id="save">💾 حفظ</button>
+    <button type="button" id="share" style="display:none">📤 مشاركة</button>
+    <input type="text" id="fname" value="program.by" aria-label="اسم الملف" spellcheck="false">
+    <input type="file" id="file" style="display:none">
+  </div>
+
   <div class="keys" id="keys"></div>
-  <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+  <div class="editor">
+    <pre id="hl" aria-hidden="true"></pre>
+    <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="الكود"></textarea>
+  </div>
   <button class="run" id="run">▶ شغّل</button>
+
+  <details>
+    <summary>مدخلات جاهزة للبرنامج (اختياري)</summary>
+    <div class="hint" style="margin-top:6px">كل سطر = إجابة لـ ادخل(). لو خلصت السطور، المتصفح هيسألك بنفسه.</div>
+    <textarea id="pre" spellcheck="false"></textarea>
+  </details>
 
   <label>النتيجة</label>
   <div id="out"></div>
 
   <div class="hint">
+    الملفات بامتداد <b dir="ltr">.by</b>. افتح أي ملف .by من موبايلك أو احفظ اللي كتبته، وهيتحفظ تلقائيا في المتصفح كمان.<br>
     الأرقام ٠١٢٣ والأرقام العادية 0123 الاتنين شغالين. إذا / اذا و إلى / الى الاتنين مقبولين.<br>
-    الكود المصدري للغة (٣ ملفات بتعليقات بالعربي): <a href="https://github.com/tiktokyoutube-studio/bayan-lang" target="_blank" rel="noopener">GitHub</a>
+    الكود المصدري للغة وإضافة VS Code ومشغّل سطر الأوامر: <a href="https://github.com/tiktokyoutube-studio/bayan-lang" target="_blank" rel="noopener">GitHub</a>
   </div>
 </main>
 
 <script src="lexer.js"></script>
 <script src="parser.js"></script>
 <script src="interpreter.js"></script>
+<script src="highlight.js"></script>
+<script src="examples.js"></script>
 <script>
-const EXAMPLES = {
-  "أول برنامج": 'اطبع("hello")\nاطبع("اهلا يا عالم")',
-  "متغيرات وحساب": 'الاسم = "محمد"\nالعمر = ٢٢\nاطبع("اسمي " + الاسم + " وعمري " + العمر)\nاطبع(العمر * ٢ + ١٠)\nاطبع(بالعربي(١٢٣))',
-  "شروط": 'درجة = ٧٥\nاذا درجة >= ٩٠ {\n  اطبع("ممتاز")\n} والا اذا درجة >= ٦٠ {\n  اطبع("ناجح")\n} والا {\n  اطبع("راسب")\n}',
-  "حلقة كرر": 'كرر س من ١ الى ٥ {\n  اطبع("الرقم " + س + " مربعه " + س * س)\n}',
-  "جدول الضرب": 'ن = ٧\nكرر س من ١ الى ١٠ {\n  اطبع(ن + " × " + س + " = " + ن * س)\n}',
-  "دوال": 'دالة مضروب(ن) {\n  اذا ن <= ١ {\n    ارجع ١\n  }\n  ارجع ن * مضروب(ن - ١)\n}\nاطبع("مضروب ٥ =", مضروب(٥))\nاطبع("مضروب ١٠ =", مضروب(١٠))',
-  "قوائم": 'فواكه = ["تفاح", "موز", "mango"]\nاضف(فواكه, "برتقال")\nلكل ف في فواكه {\n  اطبع("- " + ف)\n}\nاطبع("عددهم:", الطول(فواكه))',
-  "الأعداد الأولية": 'دالة اولي(ن) {\n  اذا ن < ٢ { ارجع خطأ }\n  كرر د من ٢ الى ن - ١ {\n    اذا ن % د == ٠ { ارجع خطأ }\n  }\n  ارجع صح\n}\nكرر ع من ١ الى ٢٠ {\n  اذا اولي(ع) { اطبع(ع, "عدد أولي") }\n}',
-  "تخمين الرقم (محاكاة)": 'السر = عشوائي(١, ١٠)\nمحاولات = [٣, ٧, السر]\nلكل م في محاولات {\n  اذا م == السر {\n    اطبع("صح! الرقم هو", السر)\n    اكسر\n  } والا {\n    اطبع("غلط:", م)\n  }\n}',
-};
-const code = document.getElementById("code"), out = document.getElementById("out"), ex = document.getElementById("ex");
-for (const name of Object.keys(EXAMPLES)) { const o = document.createElement("option"); o.textContent = name; ex.appendChild(o); }
-ex.onchange = () => { code.value = EXAMPLES[ex.value]; execute(); };
-code.value = EXAMPLES["أول برنامج"];
+const $ = (id) => document.getElementById(id);
+const code = $("code"), hl = $("hl"), out = $("out"), ex = $("ex"), fname = $("fname");
 
-// أزرار سريعة لإدخال الكلمات والرموز (مفيدة على الموبايل)
-const KEYS = ['اطبع("")','اذا  {\n}','والا {\n}','طالما  {\n}','كرر س من ١ الى ٥ {\n}','لكل ع في  {\n}','دالة اسم() {\n}','ارجع ','{','}','(',')','[',']','"','،'];
-const keysDiv = document.getElementById("keys");
+// ---------- المحرر الملوّن ----------
+function paint() {
+  hl.innerHTML = BayanHighlight(code.value) + "\n ";   // سطر زيادة علشان آخر سطر فاضي يتحاذى صح
+  hl.scrollTop = code.scrollTop;
+  try { localStorage.setItem("bayan.draft", code.value); localStorage.setItem("bayan.fname", fname.value); } catch (e) {}
+}
+code.addEventListener("input", paint);
+code.addEventListener("scroll", () => { hl.scrollTop = code.scrollTop; });
+fname.addEventListener("input", paint);
+function setCode(text, name) { code.value = text; if (name) fname.value = name; paint(); }
+
+// ---------- أمثلة ----------
+for (const e of BAYAN_EXAMPLES) { const o = document.createElement("option"); o.textContent = e.title; ex.appendChild(o); }
+ex.onchange = () => { const e = BAYAN_EXAMPLES[ex.selectedIndex]; setCode(e.code, e.file); execute(); };
+
+// ---------- فتح وحفظ ملفات .by ----------
+$("open").onclick = () => $("file").click();
+$("file").onchange = () => {
+  const f = $("file").files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { setCode(String(r.result).replace(/^\uFEFF/, ""), f.name); out.textContent = ""; line("اتفتح الملف: " + f.name, "ok"); };
+  r.readAsText(f, "utf-8");
+  $("file").value = "";
+};
+function currentName() { let n = (fname.value || "program.by").trim(); return /\.by$/i.test(n) ? n : n + ".by"; }
+$("save").onclick = () => {
+  const blob = new Blob([code.value], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = currentName();
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+try {   // زر المشاركة (واتساب وغيره) لو الموبايل بيدعمه
+  const probe = new File(["x"], "a.by", { type: "text/plain" });
+  if (navigator.canShare && navigator.canShare({ files: [probe] })) {
+    $("share").style.display = "";
+    $("share").onclick = () => navigator.share({ files: [new File([code.value], currentName(), { type: "text/plain" })], title: currentName() }).catch(() => {});
+  }
+} catch (e) {}
+
+// ---------- أزرار سريعة ----------
+const KEYS = ['اطبع("")','اذا  {\n}','والا {\n}','طالما  {\n}','كرر س من ١ الى ٥ {\n}','لكل ع في  {\n}','دالة اسم() {\n}','حاول {\n} التقط خطأ {\n}','ارجع ','{','}','(',')','[',']','"','،'];
 for (const k of KEYS) {
   const b = document.createElement("button"); b.type = "button";
   b.textContent = k.split("\n")[0].trim() || k; b.onclick = () => insert(k);
-  keysDiv.appendChild(b);
+  $("keys").appendChild(b);
 }
 function insert(text) {
   const s = code.selectionStart, e = code.selectionEnd;
   code.value = code.value.slice(0, s) + text + code.value.slice(e);
-  const q = text.indexOf('""'); const c = q >= 0 ? q + 1 : text.indexOf(" {") >= 0 ? text.indexOf(" {") : text.length;
-  code.focus(); code.selectionStart = code.selectionEnd = s + (text.includes("(") || text.includes("{") || q >= 0 ? c : text.length);
+  const q = text.indexOf('""'), br = text.indexOf(" {");
+  const at = q >= 0 ? q + 1 : br >= 0 ? br : text.indexOf("()") >= 0 ? text.indexOf("()") + 1 : text.length;
+  code.focus(); code.selectionStart = code.selectionEnd = s + at; paint();
 }
 
+// ---------- التشغيل ----------
 function line(text, cls) {
-  const d = document.createElement("div"); d.textContent = text; if (cls) d.className = cls; out.appendChild(d);
+  const d = document.createElement("div"); d.textContent = text; if (cls) d.className = cls; out.appendChild(d); out.scrollTop = out.scrollHeight;
 }
 function execute() {
   out.textContent = "";
-  const r = Bayan.run(code.value, (s) => line(s));
+  const queued = $("pre").value.length ? $("pre").value.split("\n") : [];
+  const input = (msg) => {   // ادخل(): من المدخلات الجاهزة أو نافذة سؤال في المتصفح
+    const a = queued.length ? queued.shift() : window.prompt(msg || "اكتب إجابتك:");
+    if (a !== null) line(msg + a, "in");
+    return a;
+  };
+  const r = Bayan.run(code.value, (s) => line(s), { input });
   if (!r.ok) line("⚠ خطأ" + (r.line ? " في السطر " + r.line : "") + ": " + r.error, "err");
   else if (!out.firstChild) line("(البرنامج اشتغل ومطبعش حاجة)", "ok");
 }
-document.getElementById("run").onclick = execute;
+$("run").onclick = execute;
 code.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") execute(); });
-execute();
+
+// البداية: آخر مسودة محفوظة، أو أول برنامج
+let draft = null; try { draft = localStorage.getItem("bayan.draft"); } catch (e) {}
+if (draft) { setCode(draft, localStorage.getItem("bayan.fname") || "program.by"); }
+else { const e = BAYAN_EXAMPLES.find((x) => x.file === "hello.by"); ex.selectedIndex = BAYAN_EXAMPLES.indexOf(e); setCode(e.code, e.file); execute(); }
 </script>
 </body>
 </html>
