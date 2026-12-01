@@ -1,0 +1,7 @@
+{
+  "name": "bayan-lang",
+  "version": "2.0.0",
+  "description": "بيان: لغة برمجة عربية من الصفر",
+  "bin": { "bayan": "run.js" },
+  "license": "MIT"
+}
