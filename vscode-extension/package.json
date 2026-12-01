@@ -1,0 +1,27 @@
+{
+  "name": "bayan-lang",
+  "displayName": "بيان | Bayan",
+  "description": "تلوين ملفات لغة بيان (.by) واختصارات للكتابة",
+  "version": "2.0.0",
+  "publisher": "bayan",
+  "license": "MIT",
+  "engines": { "vscode": "^1.60.0" },
+  "categories": ["Programming Languages", "Snippets"],
+  "repository": { "type": "git", "url": "https://github.com/tiktokyoutube-studio/bayan-lang" },
+  "contributes": {
+    "languages": [
+      {
+        "id": "bayan",
+        "aliases": ["Bayan", "بيان"],
+        "extensions": [".by"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      { "language": "bayan", "scopeName": "source.bayan", "path": "./syntaxes/bayan.tmLanguage.json" }
+    ],
+    "snippets": [
+      { "language": "bayan", "path": "./snippets/bayan.json" }
+    ]
+  }
+}
